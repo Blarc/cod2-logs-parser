@@ -14,14 +14,14 @@ go vet ./...                 # lint
 
 ## Project Purpose
 
-Long-running HTTP server that ingests Call of Duty 2 dedicated server logs from Loki into SQLite and exposes REST endpoints for match stats and per-player-pair kill/damage queries. Designed to run on Kubernetes with a PVC-backed SQLite database.
+Long-running HTTP server that ingests Call of Duty 2 dedicated server logs from Loki or VictoriaLogs into SQLite and exposes REST endpoints for match stats and per-player-pair kill/damage queries. Designed to run on Kubernetes with a PVC-backed SQLite database.
 
 ## Architecture
 
 ```
 main.go
 ├── internal/config    — env var + YAML config loading (12-factor)
-├── internal/poller    — background goroutine: Loki → parser → matcher → store
+├── internal/poller    — background goroutine: Loki/VictoriaLogs → parser → matcher → store
 ├── internal/api       — HTTP server (net/http ServeMux, Go 1.22 path params)
 │   ├── server.go      — route registration
 │   └── handlers.go    — one handler per endpoint
@@ -30,6 +30,7 @@ main.go
 │   ├── store.go       — SaveMatch (idempotent writes)
 │   └── read.go        — query methods for REST endpoints
 ├── internal/loki      — Loki query_range API client (paginated)
+├── internal/victorialogs — VictoriaLogs LogsQL API client (paginated NDJSON)
 ├── internal/parser    — tokenises raw log lines into model.RawLine
 ├── internal/matcher   — groups RawLines into model.Match structs
 ├── internal/model     — shared types (RawLine, Match, KDEvent, …)
@@ -43,7 +44,9 @@ main.go
 | `LOKI_URL` | — | Required |
 | `LOKI_QUERY` | — | Required |
 | `LOKI_USERNAME` / `LOKI_PASSWORD` | — | Basic auth |
-| `POLL_INTERVAL` | `10s` | Loki poll cadence |
+| `VICTORIA_LOGS_URL` / `VICTORIA_LOGS_QUERY` | — | Alternative VictoriaLogs source |
+| `VICTORIA_LOGS_USERNAME` / `VICTORIA_LOGS_PASSWORD` | — | Basic auth |
+| `POLL_INTERVAL` | `10s` | Configured log-source poll cadence |
 | `LOKI_INITIAL_LOOKBACK` | `24h` | Lookback on first poll |
 | `LOKI_POLL_OVERLAP` | `2s` | Re-query overlap window on every poll |
 | `DB_PATH` | `/data/cod2stats.db` | SQLite path |

@@ -3,6 +3,7 @@ package parser
 import (
 	"cod2-statistics/internal/loki"
 	"cod2-statistics/internal/model"
+	"cod2-statistics/internal/victorialogs"
 	"crypto/sha256"
 	"fmt"
 	"regexp"
@@ -51,6 +52,13 @@ func ParseLine(line string) (*model.RawLine, bool) {
 
 // ParseLokiEntry tokenises one Loki entry using its nanosecond wall-clock timestamp.
 func ParseLokiEntry(entry loki.Entry) (*model.RawLine, bool) {
+	t := time.Unix(0, entry.Timestamp).UTC()
+	return parseLine(entry.Line, t)
+}
+
+// ParseVictoriaLogsEntry tokenises one VictoriaLogs entry using its
+// nanosecond wall-clock timestamp.
+func ParseVictoriaLogsEntry(entry victorialogs.Entry) (*model.RawLine, bool) {
 	t := time.Unix(0, entry.Timestamp).UTC()
 	return parseLine(entry.Line, t)
 }

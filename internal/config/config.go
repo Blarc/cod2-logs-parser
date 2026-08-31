@@ -15,6 +15,10 @@ type Config struct {
 	LokiQuery           string
 	LokiUsername        string
 	LokiPassword        string
+	VictoriaLogsURL     string
+	VictoriaLogsQuery   string
+	VictoriaLogsUsername string
+	VictoriaLogsPassword string
 	PollInterval        time.Duration
 	LokiInitialLookback time.Duration
 	LokiPollOverlap     time.Duration
@@ -34,6 +38,15 @@ type yamlFile struct {
 		InitialLookback string `yaml:"initial_lookback"`
 		PollOverlap     string `yaml:"poll_overlap"`
 	} `yaml:"loki"`
+	VictoriaLogs struct {
+		URL             string `yaml:"url"`
+		Query           string `yaml:"query"`
+		Username        string `yaml:"username"`
+		Password        string `yaml:"password"`
+		PollInterval    string `yaml:"poll_interval"`
+		InitialLookback string `yaml:"initial_lookback"`
+		PollOverlap     string `yaml:"poll_overlap"`
+	} `yaml:"victoria_logs"`
 }
 
 func Load(path string) (*Config, error) {
@@ -72,6 +85,18 @@ func Load(path string) (*Config, error) {
 		if yc.Loki.Password != "" {
 			cfg.LokiPassword = yc.Loki.Password
 		}
+		if yc.VictoriaLogs.URL != "" {
+			cfg.VictoriaLogsURL = yc.VictoriaLogs.URL
+		}
+		if yc.VictoriaLogs.Query != "" {
+			cfg.VictoriaLogsQuery = yc.VictoriaLogs.Query
+		}
+		if yc.VictoriaLogs.Username != "" {
+			cfg.VictoriaLogsUsername = yc.VictoriaLogs.Username
+		}
+		if yc.VictoriaLogs.Password != "" {
+			cfg.VictoriaLogsPassword = yc.VictoriaLogs.Password
+		}
 		if yc.Loki.PollInterval != "" {
 			d, err := time.ParseDuration(yc.Loki.PollInterval)
 			if err != nil {
@@ -93,6 +118,27 @@ func Load(path string) (*Config, error) {
 			}
 			cfg.LokiPollOverlap = d
 		}
+		if yc.VictoriaLogs.PollInterval != "" {
+			d, err := time.ParseDuration(yc.VictoriaLogs.PollInterval)
+			if err != nil {
+				return nil, fmt.Errorf("parse victoria_logs.poll_interval: %w", err)
+			}
+			cfg.PollInterval = d
+		}
+		if yc.VictoriaLogs.InitialLookback != "" {
+			d, err := time.ParseDuration(yc.VictoriaLogs.InitialLookback)
+			if err != nil {
+				return nil, fmt.Errorf("parse victoria_logs.initial_lookback: %w", err)
+			}
+			cfg.LokiInitialLookback = d
+		}
+		if yc.VictoriaLogs.PollOverlap != "" {
+			d, err := time.ParseDuration(yc.VictoriaLogs.PollOverlap)
+			if err != nil {
+				return nil, fmt.Errorf("parse victoria_logs.poll_overlap: %w", err)
+			}
+			cfg.LokiPollOverlap = d
+		}
 	}
 
 	if v := os.Getenv("LOKI_URL"); v != "" {
@@ -106,6 +152,38 @@ func Load(path string) (*Config, error) {
 	}
 	if v := os.Getenv("LOKI_PASSWORD"); v != "" {
 		cfg.LokiPassword = v
+	}
+	if v := os.Getenv("VICTORIA_LOGS_URL"); v != "" {
+		cfg.VictoriaLogsURL = v
+	}
+	if v := os.Getenv("VICTORIA_LOGS_QUERY"); v != "" {
+		cfg.VictoriaLogsQuery = v
+	}
+	if v := os.Getenv("VICTORIA_LOGS_USERNAME"); v != "" {
+		cfg.VictoriaLogsUsername = v
+	}
+	if v := os.Getenv("VICTORIA_LOGS_PASSWORD"); v != "" {
+		cfg.VictoriaLogsPassword = v
+	}
+	// Also accept the product name without a word separator.
+	if v := os.Getenv("VICTORIALOGS_URL"); v != "" {
+		cfg.VictoriaLogsURL = v
+	}
+	if v := os.Getenv("VICTORIALOGS_QUERY"); v != "" {
+		cfg.VictoriaLogsQuery = v
+	}
+	if v := os.Getenv("VICTORIALOGS_USERNAME"); v != "" {
+		cfg.VictoriaLogsUsername = v
+	}
+	if v := os.Getenv("VICTORIALOGS_PASSWORD"); v != "" {
+		cfg.VictoriaLogsPassword = v
+	}
+	if v := os.Getenv("VICTORIA_LOGS_POLL_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return nil, fmt.Errorf("parse VICTORIA_LOGS_POLL_INTERVAL: %w", err)
+		}
+		cfg.PollInterval = d
 	}
 	if v := os.Getenv("POLL_INTERVAL"); v != "" {
 		d, err := time.ParseDuration(v)
@@ -125,6 +203,20 @@ func Load(path string) (*Config, error) {
 		d, err := time.ParseDuration(v)
 		if err != nil {
 			return nil, fmt.Errorf("parse LOKI_POLL_OVERLAP: %w", err)
+		}
+		cfg.LokiPollOverlap = d
+	}
+	if v := os.Getenv("VICTORIA_LOGS_INITIAL_LOOKBACK"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return nil, fmt.Errorf("parse VICTORIA_LOGS_INITIAL_LOOKBACK: %w", err)
+		}
+		cfg.LokiInitialLookback = d
+	}
+	if v := os.Getenv("VICTORIA_LOGS_POLL_OVERLAP"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return nil, fmt.Errorf("parse VICTORIA_LOGS_POLL_OVERLAP: %w", err)
 		}
 		cfg.LokiPollOverlap = d
 	}

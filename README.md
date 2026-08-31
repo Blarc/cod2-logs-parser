@@ -1,10 +1,10 @@
 # Call of Duty 2 Statistics
 
-Long-running HTTP server that ingests **Call of Duty 2** dedicated-server logs from [Loki](https://grafana.com/oss/loki/), parses match events (kills, damage, weapon switches), and stores them in SQLite. Exposes a dark-themed web UI and a JSON REST API.
+Long-running HTTP server that ingests **Call of Duty 2** dedicated-server logs from [Loki](https://grafana.com/oss/loki/) or [VictoriaLogs](https://victoriametrics.com/products/victorialogs/), parses match events (kills, damage, weapon switches), and stores them in SQLite. Exposes a dark-themed web UI and a JSON REST API.
 
 ## Features
 
-- Polls Loki on a configurable interval; resumes from last position after restart
+- Polls Loki or VictoriaLogs on a configurable interval; resumes from last position after restart
 - Parses `K` (kill), `D` (damage), and `Weapon` events
 - Splits log streams into matches via `InitGame` / clock-reset detection
 - Identity based on **normalised username** (color codes stripped); raw aliases tracked
@@ -24,9 +24,18 @@ LOKI_QUERY='{job="cod2"}' \
 go run main.go
 ```
 
+VictoriaLogs can be used instead:
+
+```bash
+DB_PATH=/tmp/cod2stats.db \
+VICTORIA_LOGS_URL=http://localhost:9428 \
+VICTORIA_LOGS_QUERY='app:cod2' \
+go run main.go
+```
+
 Open [http://localhost:8080](http://localhost:8080).
 
-Without a real Loki instance the server still boots and serves the UI; the poller logs an error each interval and `/ready` returns 503 until the first successful poll.
+Without a real log source the server still boots and serves the UI; the poller logs an error each interval and `/ready` returns 503 until the first successful poll.
 
 ## Configuration
 
@@ -37,9 +46,15 @@ Settings are read from environment variables. A YAML file can be supplied via `C
 | `LOKI_URL` | — | Required — Loki base URL |
 | `LOKI_QUERY` | — | Required — LogQL selector |
 | `LOKI_USERNAME` / `LOKI_PASSWORD` | — | Basic auth credentials |
-| `POLL_INTERVAL` | `10s` | How often to query Loki |
+| `VICTORIA_LOGS_URL` | — | VictoriaLogs base URL (alternative to Loki) |
+| `VICTORIA_LOGS_QUERY` | — | VictoriaLogs LogsQL query (required with `VICTORIA_LOGS_URL`) |
+| `VICTORIA_LOGS_USERNAME` / `VICTORIA_LOGS_PASSWORD` | — | Basic auth credentials |
+| `VICTORIA_LOGS_POLL_INTERVAL` | — | VictoriaLogs poll cadence override |
+| `POLL_INTERVAL` | `10s` | How often to query the configured log source |
 | `LOKI_INITIAL_LOOKBACK` | `24h` | Lookback window on first poll |
 | `LOKI_POLL_OVERLAP` | `2s` | Re-query overlap window on every poll to avoid late-ingest misses |
+| `VICTORIA_LOGS_INITIAL_LOOKBACK` | — | VictoriaLogs lookback override |
+| `VICTORIA_LOGS_POLL_OVERLAP` | — | VictoriaLogs overlap override |
 | `DB_PATH` | `/data/cod2stats.db` | SQLite file path |
 | `LISTEN_ADDR` | `:8080` | HTTP bind address |
 | `CONFIG_FILE` | — | Optional YAML config file path |
@@ -117,7 +132,7 @@ docker run --rm -p 8080:8080 \
 
 ```bash
 go build ./...          # build
-go run main.go          # run server (needs DB_PATH + LOKI_URL + LOKI_QUERY)
+go run main.go          # run server (needs DB_PATH plus a complete Loki or VictoriaLogs configuration)
 go test ./...           # all tests
 go vet ./...            # lint
 ```
